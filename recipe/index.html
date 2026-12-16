@@ -1054,7 +1054,7 @@ body:not([data-tab="faq"]) #tFaq{display:none}
 <footer>
   재료 옆 <b>⚠️</b> 는 아직 정확히 안 정해진 양이에요. 대충 그 정도로 하고, 사장님께 물어봐 주세요.<br>
   순서가 안 적힌 메뉴는 사장님께 확인 후 추가됩니다.<br>
-  갱신 2026-12-13 12:19
+  갱신 2026-12-16 15:35
 </footer>
 
 <script>
@@ -1871,7 +1871,7 @@ function ackBtns(row){
   if(old)return '<button type="button" class="sec ackd" disabled>✓ 확인했어요</button>';
   return t.map(function(n){
     return a[n]
-      ?'<button type="button" class="sec ackd" disabled>✓ '+E(n)+' · '+E(fmt(a[n]))+'</button>'
+      ?'<button type="button" class="sec ackd" data-act="unack" data-n="'+E(n)+'" data-id="'+E(row.id)+'" title="다시 누르면 확인 취소">✓ '+E(n)+' · '+E(fmt(a[n]))+'</button>'
       :'<button type="button" class="sec" data-act="ack" data-n="'+E(n)+'" data-id="'+E(row.id)+'">'+E(n)+' 확인</button>';
   }).join('');
 }
@@ -1929,6 +1929,11 @@ document.getElementById('tNote').addEventListener('click',function(e){
   if(b.dataset.act==='ack'){ var n=b.dataset.n; row.data.acks=row.data.acks||{}; if(row.data.acks[n])return;
     row.data.acks[n]=Date.now();
     var all=noteTargets(row.data).every(function(x){return row.data.acks[x];}); if(all)row.data.ack=Date.now();
+    DB.set('note',id,row.data,true).then(drawNote); }
+  /* 12/16 사장 「잘못 눌렀으면 다시 눌러서 취소」 */
+  if(b.dataset.act==='unack'){ var n2=b.dataset.n; if(!row.data.acks||!row.data.acks[n2])return;
+    if(!confirm(n2+' 확인을 취소할까요?'))return;
+    delete row.data.acks[n2]; row.data.ack=0;
     DB.set('note',id,row.data,true).then(drawNote); }
   if(b.dataset.act==='del'){ if(confirm('이 전달사항을 지울까요?')) DB.del('note',id).then(drawNote); }
   if(b.dataset.act==='edit'){ noteEdit=id; noteEditWho=row.data.who||'전체'; drawNote(); }
@@ -2451,7 +2456,7 @@ apply();
 drawStock();
 
 /* ===== 새 버전 자동 새로고침 — 쓰는 중이면 기다린다 ===== */
-var BUILD="2026-12-13 12:19",lastTouch=Date.now();
+var BUILD="2026-12-16 15:35",lastTouch=Date.now();
 ['pointerdown','keydown','input'].forEach(function(ev){document.addEventListener(ev,function(){lastTouch=Date.now();},true);});
 function busy(){
   if(Date.now()-lastTouch<5000)return true;
