@@ -98,6 +98,14 @@
     }
     function hourTicket() { return ticket(/1시간/); }
     function halfTicket() { return ticket(/30분/); }
+    // 12/28 사장: 30분 무료권이 떨어지면(말일) 30분 유료권을 대신 씀
+    function paidHalfTicket() {
+      return [].slice.call(document.querySelectorAll('.used_ticket_box')).filter(function (b) {
+        var t = b.innerText || '';
+        return /30분/.test(t) && /유료/.test(t) && !b.closest('[id*=usedDcTk]');
+      })[0];
+    }
+    function halfAny() { return halfTicket() || paidHalfTicket(); }
     function countHours(list, mine) {
       var min = 0;
       (list || []).forEach(function (d) {
@@ -131,10 +139,10 @@
           if (b && await press(b)) { got++; continue; }
           useHalf = true;   // 1시간권이 없거나 거절 → 30분권 2장으로
         }
-        var h1 = halfTicket();
-        if (!h1) { note = note || '30분 무료 칸을 못 찾음'; break; }
+        var h1 = halfAny();
+        if (!h1) { note = note || '30분 무료·유료 칸을 못 찾음'; break; }
         if (!(await press(h1))) break;
-        var h2 = halfTicket();
+        var h2 = halfAny();
         if (!h2 || !(await press(h2))) { got += 0.5; break; }
         got++; note = '';
       }
