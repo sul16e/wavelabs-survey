@@ -91,10 +91,15 @@
     }
 
     // ---- 할인권 적용 ----
+    // 12/29: 남은 장수가 0이어도 칸은 화면에 남아 있음 → 0장이면 없는 것으로(무료 0장 칸만 눌러 유료권으로 못 넘어가던 사고)
+    function hasLeft(b) {
+      var m = (b.innerText || '').replace(/,/g, '').match(/(?:무료|유료)\s*(\d+)/);
+      return !m || Number(m[1]) > 0;
+    }
     function ticket(re) {
       // 사용가능 할인권 중 「1시간 · 무료」 / 「30분 · 무료」 칸(유료는 노란색)
       return [].slice.call(document.querySelectorAll('.used_ticket_box.blue')).filter(function (b) {
-        return re.test(b.innerText || '') && /무료/.test(b.innerText || '') && !b.closest('[id*=usedDcTk]');
+        return re.test(b.innerText || '') && /무료/.test(b.innerText || '') && !b.closest('[id*=usedDcTk]') && hasLeft(b);
       })[0];
     }
     function hourTicket() { return ticket(/1시간/); }
@@ -103,7 +108,7 @@
     function paidHalfTicket() {
       return [].slice.call(document.querySelectorAll('.used_ticket_box')).filter(function (b) {
         var t = b.innerText || '';
-        return /30분/.test(t) && /유료/.test(t) && !b.closest('[id*=usedDcTk]');
+        return /30분/.test(t) && /유료/.test(t) && !b.closest('[id*=usedDcTk]') && hasLeft(b);
       })[0];
     }
     function halfAny() { return halfTicket() || paidHalfTicket(); }
@@ -449,7 +454,7 @@
         if (Date.now() - lp < 600000) return;
         localStorage.setItem(k, String(Date.now()));
         fetch(SB, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-          body: JSON.stringify([{ id: 'wlping-core-' + Date.now().toString(36), kind: 'wl-ping', data: { v: 'core-v9', stage: stage, w: innerWidth, h: innerHeight,
+          body: JSON.stringify([{ id: 'wlping-core-' + Date.now().toString(36), kind: 'wl-ping', data: { v: 'core-v10', stage: stage, w: innerWidth, h: innerHeight,
             login: !!document.querySelector('input[type=password]'), kp: !!document.querySelector('.keypadArea') } }]) }).catch(function () {});
       } catch (e) {}
     }
