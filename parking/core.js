@@ -113,12 +113,35 @@
     }
     function halfAny() { return halfTicket() || paidHalfTicket(); }
     // 12/28 사장: 30분 유료권까지 없으면 완전 비상 → 사장 폰 즉시 알림(ntfy) + 서버 기록, 2시간에 한 번만
-    var NTFY = 'https://ntfy.sh/wl-park-89f4a00d894b';
-    function alarmNoTicket(note) {
+    // 12/30: 제목(한글)을 HTTP 헤더에 넣어 fetch가 오류로 멈춰 한 번도 안 갔음 → 주제까지 본문(JSON)으로 보냄
+    var NTFY_TOPIC = 'wl-park-89f4a00d894b';
+    // kind 'none' = 30분권 다 떨어짐(급함) · 'low' = 곧 떨어짐. 따로 세서 미리 알림이 진짜 소진 알림을 막지 않게
+    async function sendAlarm(kind, title, body, note) {
       if (DRY || ls(LS_TEST) === '1') return;
-      try { var last = Number(localStorage.getItem('wl-alarm-at') || 0); if (Date.now() - last < 7200000) return; localStorage.setItem('wl-alarm-at', String(Date.now())); } catch (e) {}
-      try { fetch(NTFY, { method: 'POST', body: '30분 무료권·유료권 둘 다 없음! 나이스파크 주차권 충전 필요 (' + (note || '') + ')', headers: { Title: 'WaveLabs 주차권 소진', Priority: 'urgent', Tags: 'rotating_light' } }); } catch (e) {}
-      try { var now = Date.now(); fetch(SB, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ id: 'alert-' + now.toString(36), kind: 'alert', data: { what: '주차권 소진', at: now, note: String(note || '').slice(0, 120) } }) }); } catch (e) {}
+      var key = 'wl-alarm-' + kind, gap = kind === 'none' ? 1800000 : 21600000;
+      try { if (Date.now() - Number(localStorage.getItem(key) || 0) < gap) return; } catch (e) {}
+      var sent = false;
+      try { var r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: NTFY_TOPIC, title: title, message: body, priority: kind === 'none' ? 5 : 4, tags: ['rotating_light'] }) }); sent = r.ok; } catch (e) {}
+      try { var now = Date.now(); var q = await fetch(SB, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ id: 'alert-' + now.toString(36), kind: 'alert', data: { what: title, at: now, note: String(note || '').slice(0, 120), sent: sent } }) }); sent = sent || q.ok; } catch (e) {}
+      if (sent) try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+    }
+    function alarmNoTicket(note) {
+      return sendAlarm('none', '주차권 소진 - 지금 충전', '30분 무료권과 유료권이 모두 떨어졌어요. 나이스파크에서 충전해 주세요.', note);
+    }
+    // 30분권(무료+유료) 남은 장수 — 숫자를 못 읽으면 -1
+    function halfLeft() {
+      var n = 0, seen = false;
+      [].slice.call(document.querySelectorAll('.used_ticket_box')).forEach(function (b) {
+        var t = (b.innerText || '').replace(/,/g, ''), m = t.match(/(?:무료|유료)\s*(\d+)/);
+        if (!/30분/.test(t) || b.closest('[id*=usedDcTk]') || !m) return;
+        seen = true; n += Number(m[1]);
+      });
+      return seen ? n : -1;
+    }
+    function checkLeft() {
+      var n = halfLeft();
+      if (n === 0) return alarmNoTicket('남은 30분권 0장');
+      if (n > 0 && n <= 6) return sendAlarm('low', '주차권 ' + n + '장 남음', '30분권이 ' + n + '장 남았어요. 떨어지기 전에 충전해 주세요.', '30분권 ' + n + '장');
     }
     function countHours(list, mine) {
       var min = 0;
@@ -157,10 +180,11 @@
         if (!h1) { note = note || '30분 무료·유료 칸을 못 찾음'; alarmNoTicket(note); break; }
         if (!(await press(h1))) break;
         var h2 = halfAny();
-        if (!h2) alarmNoTicket('30분권 1장만 남음');
+        if (!h2) alarmNoTicket('마지막 30분권 1장을 썼음');
         if (!h2 || !(await press(h2))) { got += 0.5; break; }
         got++; note = '';
       }
+      try { checkLeft(); } catch (e) {}
       return { got: got, mineBefore: mineBefore, others: others, note: note };
     }
 
